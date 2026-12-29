@@ -1,3 +1,5 @@
 __pycache__/
 # pipe file left by the lgpio library wherever a script runs
 .lgd-nfy*
+# zero and calibration belong to one physical cell
+ads1256/load_cell_cal.json

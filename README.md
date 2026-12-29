@@ -1,22 +1,25 @@
-# CNC Pi sensors: ADS1256 ADC and HX711 load cell
+# CNC Pi sensors: load cell, 8-channel ADC and USB camera
 
-Two sensor inputs for a Raspberry Pi 4:
+Sensors on a Raspberry Pi 4:
 
 1. **ADS1256 board** (24-bit, 8-channel ADC; blue board marked QYF-0722V2), wired straight to the Pi's
-   SPI pins. Reads 8 voltages, 0-5 V each.
-2. **Load cell -> HX711 -> Arduino Nano -> USB -> Pi.** The Nano reads the HX711 and sends one line
-   per reading over USB serial.
+   SPI pins. Reads voltages from 0 to 5 V.
+2. **Load cell**, wired straight to the ADS1256 on AIN0, AIN1 and AIN2.
+3. **USB camera** on `/dev/video0`.
 
-Both are wired, tested and working (see "Measured results" at the end).
+The load cell used to go through an HX711 and an Arduino Nano. That setup worked and its files are kept
+in `nano_hx711/`, but it is **no longer connected**.
 
 ```
 CNC_Pi/
   README.md                       this guide
   TODO.md                         open items
   ads1256/
-    ads1256_test.py               reads all 8 ADC inputs (Python, runs on the Pi)
+    load_cell.py                  reads the load cell: wiring check, tare, calibrate
+    load_cell_wiring.svg          load cell to ADS1256 wiring (open in a browser)
+    ads1256_test.py               reads all 8 ADC inputs
     pi_wiring.svg                 Pi header pinout for the ADS1256 harness (open in a browser)
-  nano_hx711/
+  nano_hx711/                     earlier setup, not connected now
     nano_hx711.ino                Nano firmware (Arduino sketch)
     read_scale.py                 reads the Nano on the Pi; tare and calibrate
     schematic.svg                 load cell -> HX711 -> Nano -> Pi schematic
@@ -62,7 +65,22 @@ Notes:
 - **Analog inputs:** each channel is a pair of pins, GND and AINx. Keep every input between 0 and 5 V.
   The script measures each AINx against ground (AINCOM).
 
-### Load cell -> HX711 -> Nano
+### Load cell to ADS1256 (current)
+
+| Load cell wire | Goes to |
+|---|---|
+| Green (A+) | AIN0 |
+| White (A-) | AIN1 |
+| Black (E-) | GND pin in an AIN row |
+| Red (E+)   | Pi pin 1 (3.3 V) **and** AIN2, joined together |
+
+- **Never connect red to 5 V.** This Pi's 5 V supply measured 5.3 V, which is over the AIN2 limit.
+- AIN2 measures the voltage feeding the cell. The script divides by it, so wander in the Pi's 3.3 V
+  cancels out.
+- AIN3 to AIN7 are free.
+- See `ads1256/load_cell_wiring.svg`.
+
+### Earlier setup: load cell -> HX711 -> Nano (not connected now)
 
 | From | To |
 |---|---|
@@ -131,7 +149,46 @@ The `ADS1256` class in the script can be imported and reused: `start()`, then `r
 
 ---
 
-## 4. Nano + HX711: firmware, readings, calibration
+## 4. Load cell on the ADS1256
+
+```bash
+cd ~/Desktop/CNC_Pi/ads1256
+python3 load_cell.py --check       # test the wiring, then exit
+python3 load_cell.py               # print readings until Ctrl+C
+python3 load_cell.py --tare        # zero with nothing on the cell, then print
+python3 load_cell.py --cal 500     # calibrate with a 500 g weight on, then print
+```
+
+About 10 readings a second. The wiring check runs every time, and the script refuses to read if the
+cell isn't connected properly, because empty ADC inputs drift and can look like a real signal.
+
+Readings show **mV/V** (signal per volt of supply) until the cell is calibrated, then grams as well.
+To calibrate: `--tare` with the cell empty, then `--cal <grams>` with a known weight on. Both are saved
+in `load_cell_cal.json` beside the script. That file belongs to one physical cell, so git ignores it.
+
+**The calibration saved now is provisional.** It was set with one 1.880 kg weight, with the cell hanging, and
+repeats to within about 80 g. A proper calibration is still to be done; see TODO.md. Zero and calibrate again
+whenever the cell is moved or mounted differently.
+
+A negative calibration means green and white are swapped, or the load pushes the cell opposite to its marked
+direction. Either way, readings in grams still come out positive.
+
+---
+
+## 5. USB camera
+
+Shows up as "USB Live camera" on `/dev/video0`. To save one picture:
+
+```bash
+ffmpeg -f v4l2 -input_format mjpeg -video_size 1280x720 -i /dev/video0 -vf "select=gte(n\,40)" -frames:v 1 -y picture.jpg
+```
+
+It skips the first 40 frames so the brightness can settle. `v4l2-ctl -d /dev/video0 --list-formats-ext`
+lists the other sizes.
+
+---
+
+## 6. Earlier setup: Nano + HX711 (not connected now)
 
 ### Serial protocol (38400 baud, one line each)
 
@@ -204,13 +261,15 @@ AD=$(ls -d ~/.arduino15/packages/arduino/tools/avrdude/*/ | head -1)
 
 ---
 
-## 5. Troubleshooting
+## 7. Troubleshooting
 
 | Symptom | Likely cause |
 |---|---|
 | `Chip ID read as 0` or `15` | ADS1256 SPI wire loose: SCLK, DIN, DOUT or CS. Or SPI is off (`ls /dev/spidev*`). |
 | `DRDY never went low` | DRDY wire (pin 11), PDWN wire (pin 13), or no 5 V/GND to the board. |
 | ADS1256 values off by a fixed ratio | Adjust `VREF` in `ads1256_test.py`. |
+| `load_cell.py` says no load cell | Green or white loose at AIN0 / AIN1. |
+| `load_cell.py` says supply should be 3.3 V | Red not reaching AIN2 or Pi pin 1. |
 | `E,no data from HX711` | HX711 DT stuck high: check DT on D2, SCK on D3 and HX711 power. |
 | Readings come about 1000/s, mostly `0` | DT is on the wrong Nano pin. The sketch expects DT=D2, SCK=D3 (`PIN_DT`, `PIN_SCK` in the sketch). |
 | Garbled lines like `,25046.00,25046` | Serial speed. The sketch and `read_scale.py` must both use 38400. |
@@ -221,14 +280,32 @@ AD=$(ls -d ~/.arduino15/packages/arduino/tools/avrdude/*/ | head -1)
 
 ---
 
-## 6. Measured results (December 2026)
+## 8. Measured results (December 2026)
+
+**Load cell on the ADS1256:**
+- Supply 3.263 V. Green and white both 1.618 V to ground. About 307 ohms between them.
+- 150 readings in 15 s: average 0.009744 mV/V, no drift.
+- Zero with the cell lying flat: 0.009548 mV/V. Hanging: 0.006079 mV/V, which is the one saved now. Moving
+  the cell shifted the reading by about 308 g, so zero it again whenever its position changes.
+- Noise when empty: 0.000022 mV/V, about 2 g.
+- Calibrated with 1.880 kg **hanging**: -0.000009430 mV/V per gram (saved now). A separate 10 s run read
+  1884.1 g, varying by 8.6 g (standard deviation).
+- The same weight with the cell lying flat gave -0.000011575 mV/V per gram, about 23% more signal. The
+  cause isn't known, so calibrate in the position the cell will be used in.
+- The minus sign means this load drives the signal down. The calibration accounts for it, so grams are
+  positive.
+- Repeat test, hanging, same calibration and zero: weight off read 34.6 g, weight back on read 1964.7 g.
+  Counting on minus off, 1.880 kg has read between about 1850 and 1930 g, so repeatability is about 80 g.
+- Not yet checked against a second weight.
+
+**USB camera:** 90 frames at 1280x720, 30 a second.
 
 **ADS1256**, with test jumpers AIN0 to GND and AIN1 to Pi 3.3 V:
 - Chip ID 3, self-calibration OK.
 - AIN0: 0.0009 V on every reading.
 - AIN1: 3.2764 to 3.2781 V over 8 readings (under 2 mV spread).
 
-**HX711 + load cell**, unloaded:
+**Earlier HX711 + Nano setup**, unloaded:
 - 10.4 readings a second.
 - Raw zero around 24,800-25,000 counts (now tared out).
 - Noise: about 30 counts standard deviation over 10 s, and 64 over 30 s including warm-up drift of

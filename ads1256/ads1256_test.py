@@ -10,9 +10,8 @@ Wiring (Pi physical pin numbers; the screen powers the Pi on pins 2, 4 and 6):
   PDWN -> pin 13 (GPIO27)
 Diagram: pi_wiring.svg
 
-Quick test: jumper AIN0 to a GND pin on the board and AIN1 to Pi pin 1 (3.3V).
-Remove both jumpers afterwards; they are not part of the harness.
-AIN0 should read about 0 V and AIN1 about 3.3 V. Unconnected inputs drift.
+Unconnected inputs drift and can show any voltage from 0 to about 4 V.
+The load cell uses AIN0, AIN1 and AIN2: see load_cell.py.
 
 Run:
   python3 ads1256_test.py          read all 8 inputs twice a second (Ctrl+C stops)
@@ -107,25 +106,40 @@ class ADS1256:
                 f"Chip ID read as {chip_id}, expected 3 (ADS1256). Check the "
                 "SCLK/DIN/DOUT/CS wires and that SPI is turned on.")
 
-        self.write_reg(REG_STATUS, 0x04)            # auto-calibrate on, input buffer off
-        self.write_reg(REG_ADCON, GAIN_BITS[gain])  # clock-out off, sensor detect off
-        self.write_reg(REG_DRATE, drate)
-        self._cmd(CMD_SELFCAL)
-        self.wait_drdy(timeout=2)
-        self.gain = gain
+        self.configure(gain, drate)
         return chip_id
 
-    def read_raw(self, channel):
-        """One conversion of AIN<channel> measured against AINCOM (ground)."""
-        self.write_reg(REG_MUX, (channel << 4) | AINCOM)
-        self._cmd(CMD_SYNC)
-        time.sleep(5e-6)
-        self._cmd(CMD_WAKEUP)
-        # DRDY goes high when the new conversion starts; wait for that, then for low.
+    def configure(self, gain, drate, buffered=False, test_current=0):
+        """Set gain, speed and input buffer, then self-calibrate.
+
+        buffered: needed for sources with real resistance, such as a load cell.
+                  Limits inputs to about 0-3 V.
+        test_current: 0 = off, 1 = 0.5 uA, 2 = 2 uA, 3 = 10 uA pushed through the
+                  selected input pair, to check that a sensor is connected.
+        """
+        self.write_reg(REG_STATUS, 0x02 if buffered else 0x00)
+        self.write_reg(REG_ADCON, GAIN_BITS[gain])
+        self.write_reg(REG_DRATE, drate)
+        self._cmd(CMD_SELFCAL)
+        self._wait_new(timeout=2)
+        if test_current:
+            self.write_reg(REG_ADCON, (test_current << 3) | GAIN_BITS[gain])
+        self.gain = gain
+
+    def _wait_new(self, timeout=0.5):
+        # DRDY goes high when new work starts; wait for that, then for low.
         end = time.monotonic() + 0.002
         while self.drdy.is_active and time.monotonic() < end:
             pass
-        self.wait_drdy()
+        self.wait_drdy(timeout)
+
+    def read_raw(self, channel, negative=AINCOM):
+        """One conversion of AIN<channel> against AINCOM (ground) or another AIN."""
+        self.write_reg(REG_MUX, (channel << 4) | negative)
+        self._cmd(CMD_SYNC)
+        time.sleep(5e-6)
+        self._cmd(CMD_WAKEUP)
+        self._wait_new()
 
         self.cs.off()
         self.spi.xfer2([CMD_RDATA])
@@ -138,8 +152,8 @@ class ADS1256:
             raw -= 1 << 24
         return raw
 
-    def read_volts(self, channel):
-        return self.read_raw(channel) * (2 * VREF / self.gain) / 0x7FFFFF
+    def read_volts(self, channel, negative=AINCOM):
+        return self.read_raw(channel, negative) * (2 * VREF / self.gain) / 0x7FFFFF
 
 
 def main():

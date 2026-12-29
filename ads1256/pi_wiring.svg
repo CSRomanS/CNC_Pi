@@ -8,10 +8,10 @@
 <rect x="461" y="141" width="18" height="18" fill="#f7d9a8" stroke="#fff" stroke-width="1.5"/>
 <text x="470" y="154" text-anchor="middle" font-size="10" font-weight="bold" fill="#111">1</text>
 <text x="438" y="154" text-anchor="end" font-weight="bold" fill="#111">3.3V</text>
-<line x1="270" y1="150" x2="401.6" y2="150" stroke="#e8c200" stroke-width="3" stroke-dasharray="5,4"/>
-<line x1="442" y1="150" x2="458" y2="150" stroke="#e8c200" stroke-width="3" stroke-dasharray="5,4"/>
-<rect x="32.599999999999994" y="139" width="237.4" height="22" rx="4" fill="#fff8dc" stroke="#e8c200" stroke-width="1.5" stroke-dasharray="5,4"/>
-<text x="151.3" y="154" text-anchor="middle" font-weight="bold" fill="#6b5200">Test only: loose jumper to AIN1</text>
+<line x1="270" y1="150" x2="401.6" y2="150" stroke="#d62828" stroke-width="3"/>
+<line x1="442" y1="150" x2="458" y2="150" stroke="#d62828" stroke-width="3"/>
+<rect x="62.19999999999999" y="139" width="207.8" height="22" rx="4" fill="#d62828" stroke="#d62828" stroke-width="1.5"/>
+<text x="166.1" y="154" text-anchor="middle" font-weight="bold" fill="#fff">Load cell red + AIN2 (3.3V)</text>
 <circle cx="510" cy="150" r="9" fill="#f4b6b6" stroke="#fff" stroke-width="1.5"/>
 <text x="510" y="154" text-anchor="middle" font-size="10" font-weight="bold" fill="#111">2</text>
 <text x="542" y="154" font-weight="bold" fill="#111">5V</text>
@@ -201,6 +201,6 @@
 <text x="808" y="689">PDWN</text>
 <text x="930" y="689">pin 13</text>
 <text x="40" y="728" font-size="13" fill="#222">&#8226; Pin 4: keep the screen's wire on it and add the ADS1256 5V with a Y-splice or piggyback jumper. Don't move a screen wire off.</text>
-<text x="40" y="750" font-size="13" fill="#222">&#8226; Check first: the board's 3-pin regulator should read about 3.3V to GND when powered. Test: AIN0 to board GND, AIN1 to Pi pin 1 (3.3V). Expect about 0V and 3.3V.</text>
-<text x="40" y="772" font-size="13" fill="#222">&#8226; The pin 1 test jumper is not part of the harness. Remove it after the test.</text>
+<text x="40" y="750" font-size="13" fill="#222">&#8226; Check first: the board's 3-pin regulator should read about 3.3V to GND when powered. </text>
+<text x="40" y="772" font-size="13" fill="#222">&#8226; Pin 1 feeds the load cell: see load_cell_wiring.svg. Never connect the cell to 5V.</text>
 </svg>
