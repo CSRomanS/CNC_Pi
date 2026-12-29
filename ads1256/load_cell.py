@@ -54,7 +54,8 @@ class LoadCell:
         if not 3.0 < exc < 3.6:
             bad.append("Supply should be about 3.3 V. Check red to Pi pin 1 and AIN2.")
 
-        # 2 uA through the signal pair: volts / 2 uA = resistance between them.
+        # 2 uA through the signal pair: volts / 2 uA = resistance between them. The
+        # chip's current is only rough, so this just tells connected from open.
         # Compared with the current off, so the cell's own signal cancels out.
         adc.configure(1, RATE_100SPS, buffered=True)
         idle = statistics.mean(adc.read_volts(SIG_P, SIG_N) for _ in range(10))
@@ -67,7 +68,7 @@ class LoadCell:
             info.append("Green to white (AIN0-AIN1): open, nothing connected between them")
             bad.append("No load cell across AIN0 and AIN1. Check green and white.")
         else:
-            info.append(f"Green to white (AIN0-AIN1): about {ohms:.0f} ohms")
+            info.append("Green to white (AIN0-AIN1): connected")
             info.append(f"Green {mids[0]:.3f} V, white {mids[1]:.3f} V to ground")
             if any(abs(v - exc / 2) > 0.15 * exc for v in mids):
                 bad.append("Green and white should both sit near half the supply. "

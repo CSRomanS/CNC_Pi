@@ -283,7 +283,7 @@ AD=$(ls -d ~/.arduino15/packages/arduino/tools/avrdude/*/ | head -1)
 ## 8. Measured results (December 2026)
 
 **Load cell on the ADS1256:**
-- Supply 3.263 V. Green and white both 1.618 V to ground. About 307 ohms between them.
+- Supply 3.263 V. Green and white both 1.618 V to ground, and connected to each other.
 - 150 readings in 15 s: average 0.009744 mV/V, no drift.
 - Zero with the cell lying flat: 0.009548 mV/V. Hanging: 0.006079 mV/V, which is the one saved now. Moving
   the cell shifted the reading by about 308 g, so zero it again whenever its position changes.
@@ -304,6 +304,14 @@ AD=$(ls -d ~/.arduino15/packages/arduino/tools/avrdude/*/ | head -1)
 - Chip ID 3, self-calibration OK.
 - AIN0: 0.0009 V on every reading.
 - AIN1: 3.2764 to 3.2781 V over 8 readings (under 2 mV spread).
+
+**ADS1256 health check**, load cell connected:
+- 2000 register writes read back over SPI, 0 wrong.
+- Zero error at gain 64: about 0.2 microvolts. Over 8 self-calibrations it moved 0.29 microvolts, about 9 g on
+  this load cell, so the ADC does not explain the 80 g repeatability.
+- Gains 2 to 64 agree with gain 1 to within about 1.5%, which is the limit of that test.
+- Voltages add up across inputs to 0.13 mV in 3.2 V.
+- Not checked: absolute voltage against a meter. The load cell doesn't depend on it.
 
 **Earlier HX711 + Nano setup**, unloaded:
 - 10.4 readings a second.

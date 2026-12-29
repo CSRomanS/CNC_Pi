@@ -8,6 +8,7 @@ HX711 and Nano are no longer used. See `README.md`.
 - [ ] **Calibrate the load cell properly** once it is in its final mounting. The one saved now is provisional:
       hanging, 1.880 kg repeats to within about 80 g. Lying flat, the same weight gave about 23% more signal,
       cause unknown. Use a heavier known weight and check it with a second one. Results are in README section 8.
+      The cell has moved since it was zeroed, so start with `--tare`.
 - [ ] **Find the load cell's rated capacity** (label or part number). Not known yet.
 - [ ] **Decide what the free ADC inputs (AIN3 to AIN7) and the camera are for.** There are only test
       and reader scripts so far, no application code.
@@ -16,7 +17,7 @@ HX711 and Nano are no longer used. See `README.md`.
 
 ## Done
 
-- [x] ADS1256 wired to the Pi and tested
+- [x] ADS1256 wired to the Pi and tested, including a health check (README section 8)
 - [x] Load cell moved from the HX711/Nano to the ADS1256, wiring check passed
 - [x] Load cell zeroed on the ADS1256, hanging (0.006079 mV/V, saved on the Pi)
 - [x] Load cell responds to load; calibrated hanging with 1.880 kg
