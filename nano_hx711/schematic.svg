@@ -1,0 +1,128 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1130 690" width="1130" height="690" font-family="Helvetica, Arial, sans-serif" font-size="14">
+  <rect width="1130" height="690" fill="#ffffff"/>
+
+  <text x="40" y="45" font-size="22" font-weight="bold">Nano + HX711 load cell: schematic</text>
+  <text x="40" y="70" fill="#555">Board level: the HX711 and Nano plug in as modules. Power comes from the Pi over USB.</text>
+
+  <!-- Load cell -->
+  <text x="130" y="160" text-anchor="middle" font-weight="bold">Load cell (full bridge)</text>
+  <rect x="40" y="170" width="180" height="240" fill="#f6f6f6" stroke="#222" stroke-width="2" rx="6"/>
+  <g stroke="#222" stroke-width="2" fill="none">
+    <polygon points="130,230 180,290 130,350 80,290"/>
+  </g>
+  <g font-size="12" fill="#333">
+    <text x="130" y="224" text-anchor="middle">E+</text>
+    <text x="130" y="366" text-anchor="middle">E&#8722;</text>
+    <text x="72" y="294" text-anchor="end">A&#8722;</text>
+    <text x="188" y="294">A+</text>
+    <text x="130" y="395" text-anchor="middle">strain gauges</text>
+  </g>
+
+  <!-- Load cell wires -->
+  <g stroke-width="4" fill="none">
+    <line x1="220" y1="220" x2="300" y2="220" stroke="#d62828"/>
+    <line x1="220" y1="260" x2="300" y2="260" stroke="#222222"/>
+    <line x1="220" y1="300" x2="300" y2="300" stroke="#2a9d2a"/>
+    <line x1="220" y1="340" x2="300" y2="340" stroke="#b5b5b5"/>
+    <line x1="220" y1="380" x2="300" y2="380" stroke="#e0b000"/>
+  </g>
+  <g font-size="12" fill="#333">
+    <text x="260" y="213" text-anchor="middle">red</text>
+    <text x="260" y="253" text-anchor="middle">black</text>
+    <text x="260" y="293" text-anchor="middle">green</text>
+    <text x="260" y="333" text-anchor="middle">white</text>
+    <text x="260" y="373" text-anchor="middle">shield</text>
+  </g>
+
+  <!-- J1 -->
+  <text x="320" y="190" text-anchor="middle" font-weight="bold">J1</text>
+  <rect x="300" y="200" width="40" height="200" fill="#e8f0fb" stroke="#222" stroke-width="2"/>
+  <g font-size="12" text-anchor="middle">
+    <text x="320" y="224">1</text>
+    <text x="320" y="264">2</text>
+    <text x="320" y="304">3</text>
+    <text x="320" y="344">4</text>
+    <text x="320" y="384">5</text>
+  </g>
+  <text x="320" y="420" text-anchor="middle" font-size="12" fill="#555">screw terminal</text>
+
+  <!-- J1 to HX711 -->
+  <g stroke="#222" stroke-width="2">
+    <line x1="340" y1="220" x2="440" y2="220"/>
+    <line x1="340" y1="260" x2="440" y2="260"/>
+    <line x1="340" y1="300" x2="440" y2="300"/>
+    <line x1="340" y1="340" x2="440" y2="340"/>
+  </g>
+  <g font-size="12" fill="#1d4f91" text-anchor="middle">
+    <text x="390" y="213">E+</text>
+    <text x="390" y="253">E&#8722;</text>
+    <text x="390" y="293">A+</text>
+    <text x="390" y="333">A&#8722;</text>
+  </g>
+
+  <!-- Shield to GND -->
+  <polyline points="340,380 380,380 380,490 700,490 700,370" fill="none" stroke="#222" stroke-width="2"/>
+  <circle cx="700" cy="370" r="5" fill="#222"/>
+  <text x="540" y="510" text-anchor="middle" font-size="12" fill="#555">shield to GND, at this end only (skip if your cell has 4 wires)</text>
+
+  <!-- HX711 -->
+  <text x="530" y="160" text-anchor="middle" font-weight="bold">HX711 module</text>
+  <rect x="440" y="170" width="180" height="240" fill="#eaf6ea" stroke="#222" stroke-width="2" rx="6"/>
+  <g>
+    <text x="452" y="225">E+</text>
+    <text x="452" y="265">E&#8722;</text>
+    <text x="452" y="305">A+</text>
+    <text x="452" y="345">A&#8722;</text>
+    <text x="452" y="390" font-size="12" fill="#777">B+, B&#8722;: leave empty</text>
+    <text x="608" y="225" text-anchor="end">VCC</text>
+    <text x="608" y="275" text-anchor="end">DT</text>
+    <text x="608" y="325" text-anchor="end">SCK</text>
+    <text x="608" y="375" text-anchor="end">GND</text>
+  </g>
+
+  <!-- HX711 to Nano -->
+  <g stroke="#222" stroke-width="2">
+    <line x1="620" y1="220" x2="760" y2="220"/>
+    <line x1="620" y1="270" x2="760" y2="270"/>
+    <line x1="620" y1="320" x2="760" y2="320"/>
+    <line x1="620" y1="370" x2="760" y2="370"/>
+  </g>
+  <g font-size="12" fill="#1d4f91" text-anchor="middle">
+    <text x="690" y="213">+5V</text>
+    <text x="690" y="263">DATA</text>
+    <text x="690" y="313">CLOCK</text>
+    <text x="730" y="363">GND</text>
+  </g>
+
+  <!-- Nano -->
+  <text x="850" y="160" text-anchor="middle" font-weight="bold">Arduino Nano</text>
+  <rect x="760" y="170" width="180" height="240" fill="#e6f2fa" stroke="#222" stroke-width="2" rx="6"/>
+  <g>
+    <text x="772" y="225">5V</text>
+    <text x="772" y="275">D2</text>
+    <text x="772" y="325">D3</text>
+    <text x="772" y="375">GND</text>
+    <text x="928" y="305" text-anchor="end">USB</text>
+  </g>
+
+  <!-- USB to Pi -->
+  <line x1="940" y1="300" x2="990" y2="300" stroke="#666" stroke-width="6"/>
+  <rect x="990" y="255" width="110" height="90" fill="#fbeaea" stroke="#222" stroke-width="2" rx="6"/>
+  <text x="1045" y="295" text-anchor="middle" font-weight="bold">Raspberry Pi</text>
+  <text x="1045" y="315" text-anchor="middle" font-size="12">USB port</text>
+
+  <!-- Notes -->
+  <g font-size="13" fill="#222">
+    <text x="40" y="560" font-weight="bold">Notes</text>
+    <text x="40" y="583">&#8226; Load cell wire colors vary by maker. Follow the cell's datasheet if it has one.</text>
+    <text x="40" y="603">&#8226; Readings drop when you add weight? Swap A+ and A&#8722;.</text>
+    <text x="40" y="623">&#8226; If the HX711 has both VCC and VDD, wire both to 5V.</text>
+    <text x="40" y="643">&#8226; Nano pins D2/D3 match the sketch (PIN_DT, PIN_SCK).</text>
+
+    <text x="640" y="560" font-weight="bold">Parts for a perfboard or PCB</text>
+    <text x="640" y="583">J1: 5-position screw terminal, 5.08 mm pitch</text>
+    <text x="640" y="603">HX711: 1&#215;6 + 1&#215;4 female headers (module plugs in)</text>
+    <text x="640" y="623">Nano: 2 &#215; 1&#215;15 female headers, 15.24 mm apart</text>
+    <text x="640" y="643">USB cable from Nano to Pi (mini-USB or USB-C)</text>
+  </g>
+</svg>

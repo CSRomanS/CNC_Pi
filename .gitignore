@@ -1,0 +1,3 @@
+__pycache__/
+# pipe file left by the lgpio library wherever a script runs
+.lgd-nfy*

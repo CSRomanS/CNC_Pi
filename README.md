@@ -1,0 +1,236 @@
+# CNC Pi sensors: ADS1256 ADC and HX711 load cell
+
+Two sensor inputs for a Raspberry Pi 4:
+
+1. **ADS1256 board** (24-bit, 8-channel ADC; blue board marked QYF-0722V2), wired straight to the Pi's
+   SPI pins. Reads 8 voltages, 0-5 V each.
+2. **Load cell -> HX711 -> Arduino Nano -> USB -> Pi.** The Nano reads the HX711 and sends one line
+   per reading over USB serial.
+
+Both are wired, tested and working (see "Measured results" at the end).
+
+```
+CNC_Pi/
+  README.md                       this guide
+  TODO.md                         open items
+  ads1256/
+    ads1256_test.py               reads all 8 ADC inputs (Python, runs on the Pi)
+    pi_wiring.svg                 Pi header pinout for the ADS1256 harness (open in a browser)
+  nano_hx711/
+    nano_hx711.ino                Nano firmware (Arduino sketch)
+    read_scale.py                 reads the Nano on the Pi; tare and calibrate
+    schematic.svg                 load cell -> HX711 -> Nano -> Pi schematic
+    nano_backup_original.hex      the Nano's firmware before this project (restorable)
+```
+
+---
+
+## 1. Hardware
+
+### Pi power (already in place)
+
+The screen powers the Pi through the GPIO header: **pins 2 and 4 (5 V) and pin 6 (GND)**. Leave those
+wires alone. The ADS1256's 5 V shares pin 4 through a Y-splice on the screen's pin 4 wire.
+
+### ADS1256 to Pi
+
+8-wire ribbon harness. At the Pi end, one 1x8 Dupont housing covers pins 11-25 on the inner row, with
+**pin 17 left empty**. Red runs on its own to the pin 4 splice.
+
+| ADS1256 pin | Wire color | Pi pin (physical) | Pi function |
+|---|---|---|---|
+| 5V   | red    | 4 (spliced with screen 5 V) | 5 V |
+| GND  | black  | 25 | GND |
+| SCLK | brown  | 23 | GPIO11, SPI clock |
+| DIN  | violet | 19 | GPIO10, SPI MOSI |
+| DOUT | white  | 21 | GPIO9, SPI MISO |
+| DRDY | blue   | 11 | GPIO17, data ready (input) |
+| CS   | green  | 15 | GPIO22, chip select (driven by the script) |
+| PDWN | gray   | 13 | GPIO27, power-down (script holds it high) |
+
+Pin 1 of the Pi header is at the end away from the USB ports. Odd pins are on the inner row, even pins
+on the board edge. See `ads1256/pi_wiring.svg`.
+
+Ribbon order (matters for noise): green, blue, violet, gray, white, **black, brown, red**. The clock
+(brown) runs between GND and 5 V, which shields it from the data lines.
+
+Notes:
+- CS is on a plain GPIO (22), not the Pi's hardware CE0. The chip needs CS held low across a command,
+  a short pause and the data, which the hardware CS doesn't do.
+- The board's logic runs at 3.3 V from its own regulator, so it is safe on the Pi's pins. This was
+  measured: the 3-pin regulator's output reads 3.3 V.
+- **Analog inputs:** each channel is a pair of pins, GND and AINx. Keep every input between 0 and 5 V.
+  The script measures each AINx against ground (AINCOM).
+
+### Load cell -> HX711 -> Nano
+
+| From | To |
+|---|---|
+| Load cell red   | HX711 E+ |
+| Load cell black | HX711 E- |
+| Load cell green | HX711 A+ |
+| Load cell white | HX711 A- |
+| HX711 VCC | Nano 5V |
+| HX711 GND | Nano GND |
+| HX711 DT  | Nano **D2** |
+| HX711 SCK | Nano **D3** |
+| Nano USB  | Pi USB port (shows up as `/dev/ttyUSB0`) |
+
+- HX711 B+/B- are unused.
+- If the weight reads backwards (goes down under load), swap green and white at A+/A-.
+- Measured: 5.3 V between HX711 VCC and GND (fine; the HX711 allows up to 5.5 V).
+- The Nano is a clone with a CH340 USB chip and the **old bootloader** (uploads at 57600 baud).
+
+---
+
+## 2. Pi software setup
+
+The Pi runs Raspberry Pi OS based on Debian 13 (trixie). All of this is already done. To rebuild on a
+fresh SD card:
+
+```bash
+sudo raspi-config nonint do_spi 0            # turn on SPI (adds dtparam=spi=on to /boot/firmware/config.txt)
+sudo apt install -y python3-spidev python3-gpiozero python3-lgpio python3-serial
+sudo usermod -aG gpio,spi,dialout $USER      # GPIO, SPI and serial access (default user already has these)
+sudo reboot
+ls /dev/spidev*                              # should list /dev/spidev0.0 and /dev/spidev0.1
+```
+
+To compile and upload the Nano firmware from the Pi, use **arduino-cli** (already installed in
+`~/.local/bin`):
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/arduino/arduino-cli/master/install.sh | BINDIR=$HOME/.local/bin sh
+~/.local/bin/arduino-cli core update-index
+~/.local/bin/arduino-cli core install arduino:avr
+```
+
+---
+
+## 3. ADS1256: reading the 8 inputs
+
+```bash
+cd ~/Desktop/CNC_Pi/ads1256
+python3 ads1256_test.py --once     # one line of 8 voltages
+python3 ads1256_test.py            # two lines a second until Ctrl+C
+```
+
+Expected start-up line: `ADS1256 found (chip ID 3). Self-calibration done.`
+
+Settings at the top of `ads1256_test.py`:
+- `VREF = 2.5`: the board's reference voltage. If readings are off by a constant ratio compared with a
+  meter, adjust this.
+- `GAIN = 1`: amplifier gain; 1 gives a 0-5 V range. Higher gains (2-64) give finer resolution on small
+  signals.
+- `DRATE_100SPS`: conversion rate per reading. Each channel takes one conversion, so 8 channels take
+  about 0.1 s.
+
+Unconnected inputs float and show random voltages. That's normal.
+
+The `ADS1256` class in the script can be imported and reused: `start()`, then `read_volts(channel)`.
+
+---
+
+## 4. Nano + HX711: firmware, readings, calibration
+
+### Serial protocol (38400 baud, one line each)
+
+| Line | Meaning |
+|---|---|
+| `W,<grams>,<raw>` | a reading: weight, and the raw 24-bit count |
+| `I,<text>` | info, e.g. `I,offset=24844,scale=1.0000` |
+| `E,<text>` | error, e.g. `E,no data from HX711; check DT/SCK/VCC wiring` |
+
+Commands (send a line ending in newline):
+
+| Command | Does |
+|---|---|
+| `t` | tare: zero the scale with nothing (or only the empty fixture) on it |
+| `c <grams>` | calibrate: put a known weight on, then send e.g. `c 500` |
+| `s` | show the stored offset and scale |
+
+Tare and calibration are stored in the Nano's EEPROM and survive power-off and reset. About 10
+readings a second come out (the HX711's own rate).
+
+38400 baud is deliberate: at 115200 the Nano's clock is about 2% off and the CH340 dropped characters
+(1-5% of lines damaged). At 38400: 0 damaged lines in 335.
+
+### Reading on the Pi
+
+```bash
+cd ~/Desktop/CNC_Pi/nano_hx711
+python3 read_scale.py              # print readings until Ctrl+C
+python3 read_scale.py --tare       # zero first, then print
+python3 read_scale.py --cal 500    # calibrate with a 500 g weight on, then print
+```
+
+Opening the serial port resets the Nano. The script waits 2 s for it to boot.
+
+### Calibration status
+
+- **Tared:** offset `24844` is stored on the Nano (cell unloaded), so readings sit near 0.
+- **Not yet calibrated to grams:** the scale is still `1.0`, so the "grams" value is counts above zero.
+  To finish:
+  1. Empty the cell: `python3 read_scale.py --tare`, then Ctrl+C.
+  2. Put a known weight on, for example 500 g: `python3 read_scale.py --cal 500`.
+  3. Check with a second known weight that the reading matches.
+- To report force in newtons instead: newtons = grams x 0.00981.
+
+### Compiling and uploading the firmware
+
+Close anything that has `/dev/ttyUSB0` open (such as `read_scale.py`) first.
+
+```bash
+cd ~/Desktop/CNC_Pi
+FQBN=arduino:avr:nano:cpu=atmega328old       # old bootloader: required for this Nano
+~/.local/bin/arduino-cli compile --fqbn $FQBN nano_hx711
+~/.local/bin/arduino-cli upload  --fqbn $FQBN -p /dev/ttyUSB0 --verify nano_hx711
+```
+
+The USB link to this Nano occasionally misses the first sync (`not in sync: resp=0x00`). Just run the
+upload again. Uploading new firmware does **not** erase the stored tare/calibration (EEPROM is kept).
+
+### Restoring the original firmware
+
+`nano_backup_original.hex` is the Nano's full flash memory as it was before this project, read twice
+and checked identical. It is a compiled program, not source code. It printed `Reading: <x> N` at
+9600 baud. To put it back:
+
+```bash
+AD=$(ls -d ~/.arduino15/packages/arduino/tools/avrdude/*/ | head -1)
+"$AD/bin/avrdude" -C "$AD/etc/avrdude.conf" -p atmega328p -c arduino -P /dev/ttyUSB0 -b 57600 \
+  -U flash:w:$HOME/Desktop/CNC_Pi/nano_hx711/nano_backup_original.hex:i
+```
+
+---
+
+## 5. Troubleshooting
+
+| Symptom | Likely cause |
+|---|---|
+| `Chip ID read as 0` or `15` | ADS1256 SPI wire loose: SCLK, DIN, DOUT or CS. Or SPI is off (`ls /dev/spidev*`). |
+| `DRDY never went low` | DRDY wire (pin 11), PDWN wire (pin 13), or no 5 V/GND to the board. |
+| ADS1256 values off by a fixed ratio | Adjust `VREF` in `ads1256_test.py`. |
+| `E,no data from HX711` | HX711 DT stuck high: check DT on D2, SCK on D3 and HX711 power. |
+| Readings come about 1000/s, mostly `0` | DT is on the wrong Nano pin. The sketch expects DT=D2, SCK=D3 (`PIN_DT`, `PIN_SCK` in the sketch). |
+| Garbled lines like `,25046.00,25046` | Serial speed. The sketch and `read_scale.py` must both use 38400. |
+| Weight goes negative under load | Swap the load cell's green and white wires at A+/A-. |
+| Weight drifts slowly after power-up | Normal warm-up for a few minutes. Re-tare after warm-up. |
+| `No Nano found` | USB cable unplugged, or the port is `/dev/ttyACM0`: pass `--port`. |
+| Upload fails, `not in sync` | Retry. Make sure the FQBN has `cpu=atmega328old`. |
+
+---
+
+## 6. Measured results (December 2026)
+
+**ADS1256**, with test jumpers AIN0 to GND and AIN1 to Pi 3.3 V:
+- Chip ID 3, self-calibration OK.
+- AIN0: 0.0009 V on every reading.
+- AIN1: 3.2764 to 3.2781 V over 8 readings (under 2 mV spread).
+
+**HX711 + load cell**, unloaded:
+- 10.4 readings a second.
+- Raw zero around 24,800-25,000 counts (now tared out).
+- Noise: about 30 counts standard deviation over 10 s, and 64 over 30 s including warm-up drift of
+  about 80 counts.
+- 0 damaged serial lines in 335 at 38400 baud.
