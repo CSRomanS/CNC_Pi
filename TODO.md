@@ -16,6 +16,7 @@ HX711 and Nano are no longer used. See `README.md`.
 
 ## Done
 
+- [x] Standard push program for the Tormach written, audited and air tested (README section 9)
 - [x] Load cell identified: DYLY-103-200KG, S-type, rated 200 kg
 - [x] ADS1256 wired to the Pi and tested, including a health check (README section 8)
 - [x] Load cell moved from the HX711/Nano to the ADS1256, wiring check passed

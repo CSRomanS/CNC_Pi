@@ -19,6 +19,9 @@ CNC_Pi/
     load_cell_wiring.svg          load cell to ADS1256 wiring (open in a browser)
     ads1256_test.py               reads all 8 ADC inputs
     pi_wiring.svg                 Pi header pinout for the ADS1256 harness (open in a browser)
+  gcode/
+    constant_speed_push.tap       standard push program for the Tormach (section 9)
+  ui/                             touchscreen force display for the Pi; set up with ui/install.sh
   nano_hx711/                     earlier setup, not connected now
     nano_hx711.ino                Nano firmware (Arduino sketch)
     read_scale.py                 reads the Nano on the Pi; tare and calibrate
@@ -319,3 +322,49 @@ AD=$(ls -d ~/.arduino15/packages/arduino/tools/avrdude/*/ | head -1)
 - Noise: about 30 counts standard deviation over 10 s, and 64 over 30 s including warm-up drift of
   about 80 counts.
 - 0 damaged serial lines in 335 at 38400 baud.
+
+---
+
+## 9. Standard push program on the Tormach
+
+`gcode/constant_speed_push.tap` is the standard way to push with the arm. It runs on a Tormach PCNC 1100 with
+PathPilot. From wherever Z is, it moves straight down a set distance at a constant speed, holds, then moves back
+up the same distance. It needs no work zero, never starts the spindle, and doesn't move X or Y.
+
+| Setting | Standard value | Where |
+|---|---|---|
+| Push distance | 4 mm | `G1 Z-4.000` and `G1 Z4.000`: always change both to the same number |
+| Speed | 1 mm per second | `F60.0` on both moves (mm per minute) |
+| Hold | 2 seconds | `G4 P2.0` |
+
+**Press depth = push distance minus the gap under the tip.** Change only these settings. After any change, run it
+once in open air before pushing on something.
+
+### Each run
+
+1. After power-on, reference the axes. Lock out the spindle.
+2. Set feed to 100%. The feed override changes the push speed.
+3. Jog Z to the start height and note the reading.
+4. Press Cycle Start **once**. Nothing moves; it waits. Don't double-press, or it can skip the pause.
+5. Press Cycle Start again. It pushes, holds and comes back up.
+6. Check that Z is back at the reading you noted.
+
+### Stopping partway
+
+1. Press Feed Hold, then Stop. Cycle Start after Feed Hold carries on **down**. Feed Hold may not work during the
+   2-second hold, so use Stop or the emergency stop there.
+2. Press Reset.
+3. Check that the status line shows **G90 and G21**. If it shows G91, other programs would treat positions as steps.
+4. Jog up slowly with Page Up to the start height. Running again from lower down pushes deeper.
+
+### Force
+
+The program goes to a distance, not a force, so **nothing stops it if the force gets too high**. The load cell is
+rated 200 kg. Start on foam that is clearly thicker than the push. On anything firm, start with 0.1 to 0.2 mm of
+contact and increase it in small steps while watching the force.
+
+### Air test, 2026-12-30
+
+Run on the Tormach with nothing under the spindle: one full run, and one stopped partway. Both behaved as expected,
+and the status line showed G90 and G21 without pressing Reset. Tormach's manual says Stop doesn't change these
+settings, so keep Reset as a step. Not yet tested with the load cell mounted or against anything.
