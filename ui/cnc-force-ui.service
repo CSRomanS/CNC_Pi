@@ -1,0 +1,18 @@
+# Installed by install.sh, which fills in @DIR@.
+[Unit]
+Description=Force display for the CNC arm
+# Never give up restarting.
+StartLimitIntervalSec=0
+
+[Service]
+Type=notify
+# The sensor library leaves small pipe files where it runs; %t is cleared at every boot.
+WorkingDirectory=%t
+Environment=QT_QPA_PLATFORM=xcb
+ExecStart=/usr/bin/python3 "@DIR@/app.py" --kiosk
+# A crash, or a screen frozen for 15 s, starts a fresh copy. Closing it from its menu does not.
+Restart=on-failure
+RestartSec=2
+WatchdogSec=15
+TimeoutStartSec=60
+TimeoutStopSec=10
