@@ -356,7 +356,7 @@ up the same distance. It needs no work zero, never starts the spindle, and doesn
 
 | Setting | Standard value | Where |
 |---|---|---|
-| Push distance | 4 mm | `G1 Z-4.000` and `G1 Z4.000`: always change both to the same number |
+| Push distance | 6 mm | `G1 Z-6.000` and `G1 Z6.000`: always change both to the same number |
 | Speed | 1 mm per second | `F60.0` on both moves (mm per minute) |
 | Hold | 2 seconds | `G4 P2.0` |
 
@@ -386,8 +386,13 @@ The program goes to a distance, not a force, so **nothing stops it if the force 
 rated 200 kg. Start on foam that is clearly thicker than the push. On anything firm, start with 0.1 to 0.2 mm of
 contact and increase it in small steps while watching the force.
 
-### Air test, 2026-12-30
+### First runs, 2026-12-30
 
-Run on the Tormach with nothing under the spindle: one full run, and one stopped partway. Both behaved as expected,
+Air test at 4 mm, on the Tormach with nothing under the spindle: one full run, and one stopped partway. Both behaved as expected,
 and the status line showed G90 and G21 without pressing Reset. Tormach's manual says Stop doesn't change these
-settings, so keep Reset as a step. Not yet tested with the load cell mounted or against anything.
+settings, so keep Reset as a step.
+
+First push with the load cell, at 6 mm, through something meant to give way: force climbed to 22.4 kg, then dropped to
+3.3 kg within 0.2 s. The cell went back to zero afterwards. The peak is an estimate, because the cell is only calibrated
+up to 4 kg. The arm moved down for about 7.8 s while touching, longer than the 6 s that 6 mm takes at 1 mm per second,
+so check that feed is at 100% before the next run.
