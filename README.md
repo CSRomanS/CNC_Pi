@@ -177,6 +177,11 @@ the zero and the scale (signal per gram) separate and shows how far off each poi
 - **Close the app before running `load_cell.py`** (Menu, then Close to desktop). Only one program can use the ADC.
 - Pushes read as positive and pulls as negative, because the scale was measured by pushing.
 
+**Saving a run:** tap **Record** on the app's Readings tab, run the push, then tap **Stop**. Each run is saved as its own
+file, named by date and time, in the `Force runs` folder on the Pi's desktop. Any spreadsheet opens it. It has one row
+per reading, about 10 a second: clock time, seconds since Record, force in kg, and the raw signal. A note is added if
+the sensor faults or the zero changes partway.
+
 ---
 
 ## 5. USB camera

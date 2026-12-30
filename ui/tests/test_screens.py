@@ -1,4 +1,5 @@
 """Uses the app the way a finger would, and checks every screen's layout. Needs PyQt5; no display needed."""
+import csv
 import json
 import sys
 import unittest
@@ -118,6 +119,68 @@ class Using(unittest.TestCase):
         b.view("wiring")
         self.assertIsNone(b.main.peak.signal)
         self.assertEqual(len(b.main.trail), 0)
+
+    def runs(self):
+        return sorted((self.b.dir / "Force runs").glob("*"))
+
+    def test_record_saves_a_run(self):
+        b = self.b
+        b.tap("Record")
+        b.run(0.4)
+        b.rig.load = 5000
+        b.run(0.6)
+        b.tap("Stop")
+        path, = self.runs()
+        self.assertTrue(path.name.startswith("SIMULATED_run_"))
+        rows = list(csv.DictReader(path.open()))
+        force = [float(r["force_kg"]) for r in rows]
+        seconds = [float(r["seconds"]) for r in rows]
+        self.assertGreater(len(rows), 20)
+        self.assertEqual(seconds, sorted(seconds))
+        self.assertLess(abs(force[0]), 0.1)
+        self.assertAlmostEqual(force[-1], 5000 * b.rig.per_gram / 9.43e-6 / 1000, 1)
+        self.assertIn("peak", b.main.toast.text())
+        b.tap("Record")
+        b.tap("Stop")
+        self.assertEqual(len(self.runs()), 2, "a second run must not replace the first")
+
+    def test_a_fault_and_a_new_zero_are_noted_in_the_run(self):
+        b = self.b
+        b.tap("Record")
+        b.run(0.3)
+        b.store.save_zero(0.0054)
+        b.run(0.2)
+        b.rig.fault = "open"
+        b.view("wiring")
+        b.rig.fault = None
+        b.view("ok")
+        b.run(0.3)
+        b.tap("Stop")
+        rows = list(csv.DictReader(self.runs()[0].open()))
+        notes = [r["note"] for r in rows if r["note"]]
+        self.assertEqual(len(notes), 2)
+        self.assertIn("zero or scale", notes[0])
+        self.assertIn("wiring", notes[1])
+        self.assertFalse(rows[-1]["note"], "it carries on once the fault clears")
+
+    def test_recording_stops_if_it_cannot_be_saved(self):
+        b = self.b
+        b.main.recorder.folder = Path("/proc/nowhere")
+        b.tap("Record")
+        self.assertFalse(b.main.recorder.active)
+        b.main.recorder.folder = b.dir / "Force runs"
+        b.tap("Record")
+        b.main.recorder.file.close()
+        b.main.recorder.file = open("/dev/full", "w")
+        b.main.recorder.out = csv.writer(b.main.recorder.file)
+        b.until(lambda: not b.main.recorder.active)
+        b.until(lambda: b.button("Record"))
+
+    def test_nothing_to_record_without_a_calibration(self):
+        b = self.b
+        b.store.save_scale(-9.43e-6, method="load_cell.py")
+        b.view("provisional")
+        self.assertFalse(b.button("Record").isEnabled())
 
     def test_simulated_is_always_labelled(self):
         self.assertEqual(self.b.main.chip_text.text(), "SIMULATED DATA")

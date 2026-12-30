@@ -1,4 +1,4 @@
-"""The main tab: live force, peak, units and zero."""
+"""The main tab: live force, peak, units, zero and recording."""
 from PyQt5.QtCore import Qt, pyqtSignal
 from PyQt5.QtWidgets import QHBoxLayout, QVBoxLayout, QWidget
 
@@ -9,6 +9,7 @@ from widgets import Button, Card, Choice, ReadingWindow, Text
 
 class ReadingsTab(QWidget):
     zero_pressed = pyqtSignal()
+    record_pressed = pyqtSignal()
     peak_reset = pyqtSignal()
     unit_changed = pyqtSignal(str)
     action = pyqtSignal(str)
@@ -39,14 +40,20 @@ class ReadingsTab(QWidget):
         self.state.box.addWidget(self.zero_text)
         self.state.box.addStretch(1)
 
-        self.zero = Button("Zero", "primary", 96, 42, self.zero_pressed.emit)
+        self.zero = Button("Zero", "primary", 96, 36, self.zero_pressed.emit)
+        self.record = Button("Record", "plain", 96, 32, self.record_pressed.emit)
+        bottom = QHBoxLayout()
+        bottom.setSpacing(12)
+        for b in (self.zero, self.record):
+            b.setFixedWidth(137)
+            bottom.addWidget(b)
 
         side = QVBoxLayout()
         side.setSpacing(12)
         side.addWidget(peak)
         side.addWidget(self.units)
         side.addWidget(self.state, 1)
-        side.addWidget(self.zero)
+        side.addLayout(bottom)
         row = QHBoxLayout(self)
         row.setContentsMargins(theme.GAP, theme.GAP, theme.GAP, theme.GAP)
         row.setSpacing(theme.GAP)
@@ -62,7 +69,8 @@ class ReadingsTab(QWidget):
         self.peak.setFont(theme.font(size, True))
         self.peak.setWordWrap(size < 30)
 
-    def refresh(self, view, cal, store, grams, trail, signal, peak, zeroing):
+    def refresh(self, view, cal, store, grams, trail, signal, peak, zeroing, recording=None):
+        """recording: seconds since Record was pressed, or None."""
         unit = self.units.chosen
         self.window_.show_view(view, grams, unit, trail, signal)
 
@@ -90,8 +98,17 @@ class ReadingsTab(QWidget):
         else:
             self.zero_text.setText("Zeroed " + when_text(store.zero_at()))
         self.zero_text.ink(ink if fill == theme.AMBER else theme.SOFT)
+        if recording is not None:
+            self.zero_text.setText(f"Recording {int(recording) // 60}:{int(recording) % 60:02d}")
+            self.zero_text.ink(theme.RED if fill == theme.CARD else ink)
         self.state.set_fill(fill)
 
         live = view.level in ("ok", "warn", "setup")
         self.zero.setEnabled(live and not zeroing)
         self.zero.setText("Hold still\u2026" if zeroing else "Zero")
+        self.zero.setFont(theme.font(26 if zeroing else 36, True))
+        kind = "plain" if recording is None else "danger"
+        if kind != self.record.kind:
+            self.record.restyle(kind)
+            self.record.setText("Record" if recording is None else "Stop")
+        self.record.setEnabled(recording is not None or view.number)

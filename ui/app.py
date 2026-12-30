@@ -27,10 +27,12 @@ import theme
 from calibration import CalibrationTab
 from model import BIG_ZERO_SHIFT_G, FAULTS, CalStore, Steady, UNITS, assess, load_text
 from readings import ReadingsTab
+from runs import Recorder
 from sensor import ADS_DIR, Sensor
 from widgets import Button, Card, Question, Text, Toast
 
 HERE = Path(__file__).resolve().parent
+RUNS = Path.home() / "Desktop" / "Force runs"
 SCREEN = (1024, 600)
 STUCK_AFTER = 30                  # seconds without a sign of life from the sensor thread before starting over
 log = logging.getLogger("app")
@@ -60,8 +62,9 @@ class Peak:
 
 
 class Main(QWidget):
-    def __init__(self, sensor, store, simulated=False, kiosk=False, rig=None):
+    def __init__(self, sensor, store, simulated=False, kiosk=False, rig=None, runs=RUNS):
         super().__init__()
+        self.recorder = Recorder(runs, simulated)
         self.sensor, self.store, self.simulated, self.kiosk, self.rig = sensor, store, simulated, kiosk, rig
         self.trail = deque()              # (time, mV/V) for the graph
         self.last_status, self.alive = None, time.monotonic()
@@ -124,6 +127,7 @@ class Main(QWidget):
         self.toast = Toast(self)
 
         self.readings.zero_pressed.connect(self.start_zero)
+        self.readings.record_pressed.connect(self.record)
         self.calibration.zero_pressed.connect(self.start_zero)
         self.readings.peak_reset.connect(lambda: self.peak.clear())
         self.readings.unit_changed.connect(lambda u: store.set_setting("unit", u))
@@ -169,6 +173,11 @@ class Main(QWidget):
             self.peak.clear("Cleared by the new zero")
 
         cal = self.store.cal
+        if self.recorder.active:
+            try:
+                self.recorder.add(new, cal, FAULTS[status.kind][0] if status.kind in FAULTS else "")
+            except OSError as error:
+                self.recording_failed(error)
         age = None if self.last is None else now - self.last
         # The big number averages 0.3 s, which steadies the last digit without a noticeable lag.
         recent = [v for _, v in list(self.trail)[-3:]]
@@ -183,13 +192,15 @@ class Main(QWidget):
             grams = cal.grams(value)
             trail = [(now - t, cal.grams(v)) for t, v in self.trail]
         pressing = value is not None and abs(cal.rough_grams(value)) > 300 and not cal.zero_needed
-        self.sensor.keep_reading = pressing or self.calibration.measuring or self.zeroing is not None
+        self.sensor.keep_reading = pressing or self.calibration.measuring or self.zeroing is not None \
+            or self.recorder.active
         if self.zeroing:
             self.work_on_zero(new)
         self.chip_state(status, view)
         busy = self.zeroing is not None
         if self.pages.currentIndex() == 0 and changed:
-            self.readings.refresh(view, cal, self.store, grams, trail, value, self.peak, busy)
+            self.readings.refresh(view, cal, self.store, grams, trail, value, self.peak, busy,
+                                  self.recorder.seconds if self.recorder.active else None)
         self.calibration.refresh(view, busy)
 
     def chip_state(self, status, view):
@@ -211,6 +222,29 @@ class Main(QWidget):
             self.chip_text.setText(text)
             self.chip_text.ink(ink)
             self.chip.set_fill(fill)
+
+    # ---- recording ----
+    def record(self):
+        run = self.recorder
+        try:
+            if not run.active:
+                run.start(self.store.cal)
+                return
+            run.stop()
+        except OSError as error:
+            self.recording_failed(error)
+            return
+        peak = f", peak {max(0.0, run.peak) / 1000:.2f} kg" if run.peak is not None else ""
+        where = "Practice run saved" if self.simulated else f"Saved in {run.folder.name} on the desktop"
+        self.toast.say(f"{where}: {run.seconds:.0f} s{peak}", seconds=6)
+
+    def recording_failed(self, error):
+        log.error("recording: %s", error)
+        try:
+            self.recorder.stop()
+        except OSError:
+            pass
+        self.toast.say(f"Recording stopped: {error.strerror or 'the file could not be saved'}.", False, 8)
 
     # ---- zero ----
     def start_zero(self):
@@ -331,8 +365,10 @@ def main():
         import sim
         rig = sim.Rig()
         sensor, store = Sensor(rig.open), simulated_store()
+        runs = store.dir / "runs"
     else:
         sensor, store = Sensor(), CalStore(ADS_DIR / "load_cell_cal.json", HERE / "data")
+        runs = RUNS
 
     failed = []
 
@@ -347,7 +383,7 @@ def main():
     for name in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
         signal.signal(name, lambda *_: app.quit())      # the 50 ms timer gives Python a chance to run this
 
-    window = Main(sensor, store, args.sim, args.kiosk, rig)
+    window = Main(sensor, store, args.sim, args.kiosk, rig, runs)
     window.setFixedSize(*SCREEN) if not args.kiosk else window.resize(*SCREEN)
     if args.kiosk:
         app.setOverrideCursor(Qt.BlankCursor)
@@ -361,6 +397,10 @@ def main():
         code = app.exec_()
     finally:
         window.timer.stop()
+        try:
+            window.recorder.stop()
+        except OSError as error:
+            log.error("recording: %s", error)
         if not sensor.stop():
             log.error("the sensor didn't stop in time")
     return 1 if failed else code

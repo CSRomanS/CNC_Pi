@@ -51,7 +51,8 @@ class Bench:
             self.store.save_scale(scale, method="load_cell.py", **({"top": 15000} if scale > 0 else {}))
         self.rig = sim.Rig(speed=speed)
         self.sensor = Sensor(self.rig.open, retry=0.1)
-        self.main = app_module.Main(self.sensor, self.store, simulated, False, self.rig)
+        self.main = app_module.Main(self.sensor, self.store, simulated, False, self.rig,
+                                    self.dir / "Force runs")
         self.main.setFixedSize(*app_module.SCREEN)
         self.main.show()
         self.sensor.start()
@@ -154,6 +155,11 @@ def readings(out):
     b.tap("g")
     b.shot("readings-grams")
     b.tap("kg")
+    b.tap("Record")
+    b.run(2.2)
+    b.shot("readings-recording")
+    b.tap("Stop")
+    b.shot("readings-saved")
     b.rig.demo = False
     b.rig.load = -1880
     b.run(1)
