@@ -169,12 +169,13 @@ Readings show **mV/V** (signal per volt of supply) until the cell is calibrated,
 To calibrate: `--tare` with the cell empty, then `--cal <grams>` with a known weight on. Both are saved
 in `load_cell_cal.json` beside the script. That file belongs to one physical cell, so git ignores it.
 
-**The calibration saved now is provisional.** It was set with one 1.880 kg weight, with the cell hanging, and
-repeats to within about 80 g. A proper calibration is still to be done; see TODO.md. Zero and calibrate again
-whenever the cell is moved or mounted differently.
+**The calibration saved now is for pushing, up to 4 kg.** It was done on the arm with the touchscreen app (`ui/`),
+pressing onto a digital scale. Results are in section 8. To calibrate again, use the app's Calibration tab: it keeps
+the zero and the scale (signal per gram) separate and shows how far off each point is.
 
-A negative calibration means green and white are swapped, or the load pushes the cell opposite to its marked
-direction. Either way, readings in grams still come out positive.
+- **Zero again** whenever the cell is remounted, or the tip, bolts or cable change. The tip must touch nothing.
+- **Close the app before running `load_cell.py`** (Menu, then Close to desktop). Only one program can use the ADC.
+- Pushes read as positive and pulls as negative, because the scale was measured by pushing.
 
 ---
 
@@ -288,10 +289,10 @@ AD=$(ls -d ~/.arduino15/packages/arduino/tools/avrdude/*/ | head -1)
 **Load cell on the ADS1256:**
 - Supply 3.263 V. Green and white both 1.618 V to ground, and connected to each other.
 - 150 readings in 15 s: average 0.009744 mV/V, no drift.
-- Zero with the cell lying flat: 0.009548 mV/V. Hanging: 0.006079 mV/V, which is the one saved now. Moving
+- Zero with the cell lying flat: 0.009548 mV/V. Hanging: 0.006079 mV/V. Moving
   the cell shifted the reading by about 308 g, so zero it again whenever its position changes.
 - Noise when empty: 0.000022 mV/V, about 2 g.
-- Calibrated with 1.880 kg **hanging**: -0.000009430 mV/V per gram (saved now). A separate 10 s run read
+- Calibrated with 1.880 kg **hanging** (a pull): -0.000009430 mV/V per gram. A separate 10 s run read
   1884.1 g, varying by 8.6 g (standard deviation).
 - The same weight with the cell lying flat gave -0.000011575 mV/V per gram, about 23% more signal. The
   cause isn't known, so calibrate in the position the cell will be used in.
@@ -299,7 +300,24 @@ AD=$(ls -d ~/.arduino15/packages/arduino/tools/avrdude/*/ | head -1)
   positive.
 - Repeat test, hanging, same calibration and zero: weight off read 34.6 g, weight back on read 1964.7 g.
   Counting on minus off, 1.880 kg has read between about 1850 and 1930 g, so repeatability is about 80 g.
-- Not yet checked against a second weight.
+- These were pulls. The push calibration below replaced them.
+
+**Push calibration on the arm, 2026-12-30:** cell hanging on the Tormach with its tip on, pressed onto a digital scale
+through foam.
+- Scale: 0.0000098826 mV/V per gram, about 5% different from the pull result and 1% below the 2.0 mV/V at 200 kg that
+  a seller lists for this cell.
+
+| Digital scale | Cell reads | Off by |
+|---|---|---|
+| 2.15 kg | 2.137 kg | -13 g |
+| 3.10 kg | 3.106 kg | +6 g |
+| 3.96 kg | 3.956 kg | -4 g |
+
+- Good to about 0.7% over this range, if the digital scale is right. Above 4 kg it is an estimate, because the digital
+  scale only goes to 10 lb (4.5 kg).
+- Zero after calibrating: 0.007706 mV/V, 16 g from the zero taken 8 minutes earlier.
+- Checked again afterwards against the digital scale and close; those figures weren't recorded.
+- Not tested: readings on the way back up, and any effect of the arm moving.
 
 **USB camera:** 90 frames at 1280x720, 30 a second.
 
