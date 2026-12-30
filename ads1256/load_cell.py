@@ -2,13 +2,13 @@
 """Read a load cell wired straight to the ADS1256 board (no HX711, no Nano).
 
 Wiring (load cell -> where):
-  Red   (E+) -> Pi pin 1 (3.3V), and also to AIN2
+  Red   (E+) -> Pi pin 1 (3.3V), and also to AIN7
   Black (E-) -> any GND pin in the board's AIN rows
-  Green (A+) -> AIN0
-  White (A-) -> AIN1
-Do not use 5V for red: AIN2 would go over its 5V limit.
+  Green (A+) -> AIN5
+  White (A-) -> AIN6
+Do not use 5V for red: AIN7 would go over its 5V limit.
 
-AIN2 measures the voltage feeding the cell. Dividing by it cancels out any
+AIN7 measures the voltage feeding the cell. Dividing by it cancels out any
 wander in the Pi's 3.3V supply.
 
 Run:
@@ -29,7 +29,7 @@ from pathlib import Path
 
 from ads1256_test import ADS1256
 
-SIG_P, SIG_N, SENSE = 0, 1, 2     # AIN numbers for green, white, red
+SIG_P, SIG_N, SENSE = 5, 6, 7     # AIN numbers for green, white, red
 GAIN = 64                         # +/-78 mV range; a cell gives a few mV
 RATE_10SPS = 0x23                 # slow and quiet; also rejects 50/60 Hz hum
 RATE_100SPS = 0x82
@@ -50,9 +50,9 @@ class LoadCell:
 
         adc.configure(1, RATE_100SPS)
         exc = statistics.mean(adc.read_volts(SENSE) for _ in range(5))
-        info.append(f"Supply to the cell (AIN2): {exc:.3f} V")
+        info.append(f"Supply to the cell (AIN{SENSE}): {exc:.3f} V")
         if not 3.0 < exc < 3.6:
-            bad.append("Supply should be about 3.3 V. Check red to Pi pin 1 and AIN2.")
+            bad.append(f"Supply should be about 3.3 V. Check red to Pi pin 1 and AIN{SENSE}.")
 
         # 2 uA through the signal pair: volts / 2 uA = resistance between them. The
         # chip's current is only rough, so this just tells connected from open.
@@ -65,10 +65,10 @@ class LoadCell:
             driven = adc.read_volts(SIG_P, SIG_N)
         ohms = (driven - idle) / 2e-6
         if ohms > 20000:
-            info.append("Green to white (AIN0-AIN1): open, nothing connected between them")
-            bad.append("No load cell across AIN0 and AIN1. Check green and white.")
+            info.append(f"Green to white (AIN{SIG_P}-AIN{SIG_N}): open, nothing connected between them")
+            bad.append(f"No load cell across AIN{SIG_P} and AIN{SIG_N}. Check green and white.")
         else:
-            info.append("Green to white (AIN0-AIN1): connected")
+            info.append(f"Green to white (AIN{SIG_P}-AIN{SIG_N}): connected")
             info.append(f"Green {mids[0]:.3f} V, white {mids[1]:.3f} V to ground")
             if any(abs(v - exc / 2) > 0.15 * exc for v in mids):
                 bad.append("Green and white should both sit near half the supply. "

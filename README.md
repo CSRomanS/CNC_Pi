@@ -4,7 +4,7 @@ Sensors on a Raspberry Pi 4:
 
 1. **ADS1256 board** (24-bit, 8-channel ADC; blue board marked QYF-0722V2), wired straight to the Pi's
    SPI pins. Reads voltages from 0 to 5 V.
-2. **Load cell**, wired straight to the ADS1256 on AIN0, AIN1 and AIN2.
+2. **Load cell** (DYLY-103-200KG: S-type, rated 200 kg), wired straight to the ADS1256 on AIN5, AIN6 and AIN7.
 3. **USB camera** on `/dev/video0`.
 
 The load cell used to go through an HX711 and an Arduino Nano. That setup worked and its files are kept
@@ -69,15 +69,15 @@ Notes:
 
 | Load cell wire | Goes to |
 |---|---|
-| Green (A+) | AIN0 |
-| White (A-) | AIN1 |
+| Green (A+) | AIN5 |
+| White (A-) | AIN6 |
 | Black (E-) | GND pin in an AIN row |
-| Red (E+)   | Pi pin 1 (3.3 V) **and** AIN2, joined together |
+| Red (E+)   | Pi pin 1 (3.3 V) **and** AIN7, joined together |
 
-- **Never connect red to 5 V.** This Pi's 5 V supply measured 5.3 V, which is over the AIN2 limit.
-- AIN2 measures the voltage feeding the cell. The script divides by it, so wander in the Pi's 3.3 V
+- **Never connect red to 5 V.** This Pi's 5 V supply measured 5.3 V, which is over the AIN7 limit.
+- AIN7 measures the voltage feeding the cell. The script divides by it, so wander in the Pi's 3.3 V
   cancels out.
-- AIN3 to AIN7 are free.
+- AIN0 to AIN4 are free.
 - See `ads1256/load_cell_wiring.svg`.
 
 ### Earlier setup: load cell -> HX711 -> Nano (not connected now)
@@ -268,8 +268,8 @@ AD=$(ls -d ~/.arduino15/packages/arduino/tools/avrdude/*/ | head -1)
 | `Chip ID read as 0` or `15` | ADS1256 SPI wire loose: SCLK, DIN, DOUT or CS. Or SPI is off (`ls /dev/spidev*`). |
 | `DRDY never went low` | DRDY wire (pin 11), PDWN wire (pin 13), or no 5 V/GND to the board. |
 | ADS1256 values off by a fixed ratio | Adjust `VREF` in `ads1256_test.py`. |
-| `load_cell.py` says no load cell | Green or white loose at AIN0 / AIN1. |
-| `load_cell.py` says supply should be 3.3 V | Red not reaching AIN2 or Pi pin 1. |
+| `load_cell.py` says no load cell | Green or white loose at AIN5 / AIN6. |
+| `load_cell.py` says supply should be 3.3 V | Red not reaching AIN7 or Pi pin 1. |
 | `E,no data from HX711` | HX711 DT stuck high: check DT on D2, SCK on D3 and HX711 power. |
 | Readings come about 1000/s, mostly `0` | DT is on the wrong Nano pin. The sketch expects DT=D2, SCK=D3 (`PIN_DT`, `PIN_SCK` in the sketch). |
 | Garbled lines like `,25046.00,25046` | Serial speed. The sketch and `read_scale.py` must both use 38400. |

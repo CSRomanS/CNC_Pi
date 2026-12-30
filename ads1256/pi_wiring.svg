@@ -11,7 +11,7 @@
 <line x1="270" y1="150" x2="401.6" y2="150" stroke="#d62828" stroke-width="3"/>
 <line x1="442" y1="150" x2="458" y2="150" stroke="#d62828" stroke-width="3"/>
 <rect x="62.19999999999999" y="139" width="207.8" height="22" rx="4" fill="#d62828" stroke="#d62828" stroke-width="1.5"/>
-<text x="166.1" y="154" text-anchor="middle" font-weight="bold" fill="#fff">Load cell red + AIN2 (3.3V)</text>
+<text x="166.1" y="154" text-anchor="middle" font-weight="bold" fill="#fff">Load cell red + AIN7 (3.3V)</text>
 <circle cx="510" cy="150" r="9" fill="#f4b6b6" stroke="#fff" stroke-width="1.5"/>
 <text x="510" y="154" text-anchor="middle" font-size="10" font-weight="bold" fill="#111">2</text>
 <text x="542" y="154" font-weight="bold" fill="#111">5V</text>

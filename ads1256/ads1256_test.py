@@ -11,7 +11,7 @@ Wiring (Pi physical pin numbers; the screen powers the Pi on pins 2, 4 and 6):
 Diagram: pi_wiring.svg
 
 Unconnected inputs drift and can show any voltage from 0 to about 4 V.
-The load cell uses AIN0, AIN1 and AIN2: see load_cell.py.
+The load cell uses AIN5, AIN6 and AIN7: see load_cell.py.
 
 Run:
   python3 ads1256_test.py          read all 8 inputs twice a second (Ctrl+C stops)
