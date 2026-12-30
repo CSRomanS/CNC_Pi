@@ -180,7 +180,8 @@ the zero and the scale (signal per gram) separate and shows how far off each poi
 **Saving a run:** tap **Record** on the app's Readings tab, run the push, then tap **Stop**. Each run is saved as its own
 file, named by date and time, in the `Force runs` folder on the Pi's desktop. Any spreadsheet opens it. It has one row
 per reading, about 10 a second: clock time, seconds since Record, force in kg, and the raw signal. A note is added if
-the sensor faults or the zero changes partway.
+the sensor faults or the zero changes partway. With 10 readings a second, a fast break can peak slightly higher than the
+file shows: up to about 0.5 kg on the first run.
 
 ---
 
@@ -368,9 +369,12 @@ once in open air before pushing on something.
 1. After power-on, reference the axes. Lock out the spindle.
 2. Set feed to 100%. The feed override changes the push speed.
 3. Jog Z to the start height and note the reading.
-4. Press Cycle Start **once**. Nothing moves; it waits. Don't double-press, or it can skip the pause.
-5. Press Cycle Start again. It pushes, holds and comes back up.
-6. Check that Z is back at the reading you noted.
+4. On the app, with the tip touching nothing, tap **Zero**, then **Record**. The empty reading can drift by about
+   0.06 kg in 15 minutes.
+5. Press Cycle Start **once**. Nothing moves; it waits. Don't double-press, or it can skip the pause.
+6. Press Cycle Start again. It pushes, holds and comes back up.
+7. Tap **Stop** on the app once the tip is clear.
+8. Check that Z is back at the reading you noted.
 
 ### Stopping partway
 
@@ -394,5 +398,5 @@ settings, so keep Reset as a step.
 
 First push with the load cell, at 6 mm, through something meant to give way: force climbed to 22.4 kg, then dropped to
 3.3 kg within 0.2 s. The cell went back to zero afterwards. The peak is an estimate, because the cell is only calibrated
-up to 4 kg. The arm moved down for about 7.8 s while touching, longer than the 6 s that 6 mm takes at 1 mm per second,
-so check that feed is at 100% before the next run.
+up to 4 kg. Going by the force, the arm moved down for about 7.8 s while touching, longer than the 6 s that 6 mm takes
+at 1 mm per second. Feed was at 100% and F60, so the reason isn't known. The file has no arm position to check it with.
